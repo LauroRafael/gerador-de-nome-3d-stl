@@ -129,14 +129,17 @@ def _extrude(geom, h, z0=0.0):
 
 
 def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
-    """Extruda com chanfro no topo.
+    """Extruda com chanfro suavizado no topo.
 
     - "reto": chanfro de 45° (o topo encolhe `bevel` mm na horizontal
       ao longo de `bevel` mm na vertical).
     - "redondo": filete de raio `bevel` (quarto de círculo).
 
-    Implementado em fatias empilhadas: cada fatia é a seção já
-    encolhida via buffer(-inset), o que a impressora FDM reproduz bem.
+    Implementado em fatias finas empilhadas: cada fatia é a seção já
+    encolhida via buffer(-inset). Com 12 fatias no arredondado, cada
+    degrau tem ~bevel/12 mm (ex.: 0,04 mm p/ bevel 0,5) — abaixo da
+    altura de camada da impressora, ou seja, liso na prática — e as
+    curvas usam resolução alta (24 segmentos/quadrante).
     A base da peça continua plana (boa aderência à mesa).
     """
     if geom is None or geom.is_empty or h <= 0:
@@ -154,7 +157,8 @@ def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
             parts.append(m0)
     else:
         straight_h = 0.0
-    n = 8 if btype == "redondo" else 4
+    n = 12 if btype == "redondo" else 8
+    RES = 24  # segmentos por quadrante nas curvas do chanfro
     for i in range(n):
         t0, t1 = i / n, (i + 1) / n
         if btype == "redondo":
@@ -171,7 +175,7 @@ def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
         if dz <= 1e-9:
             continue
         try:
-            g = geom.buffer(-inset0, join_style=1, resolution=16) if inset0 > 1e-9 else geom
+            g = geom.buffer(-inset0, join_style=1, resolution=RES) if inset0 > 1e-9 else geom
         except Exception:
             g = geom
         if g.is_empty:
