@@ -1,89 +1,107 @@
-# Gerador de Nome 3D (STL)
+<div align="center">
 
-App desktop para criar chaveiros/tags de nome para impressão 3D: o nome em alto relevo sobre um fundo que acompanha o contorno das letras, com um furo para argola ou fita que pode ser movido para qualquer lugar.
+# 🏷️ Gerador de Nome 3D (STL)
 
-## Recursos
+### Chaveiros/tags de nome para impressão 3D: nome em alto relevo, furo para argola e exportação em 2 cores
 
-- Preview em tempo real (fundo escuro + nome em vermelho)
-- Qualquer fonte `.ttf` / `.otf` (já inclui Pacifico e Lobster)
-- Texto com várias linhas
-- Margem do fundo, suavização dos vãos e altura do fundo/nome ajustáveis (mm)
-- Furo com diâmetro e parede configuráveis, posicionável por arraste, por X/Y ou por botões (Esq., Topo, Dir., Base)
-- Exporta 3 STLs: conjunto, só o fundo e só o nome (para impressão em 2 cores)
+[![Python](https://img.shields.io/badge/Python-3.9+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Tkinter](https://img.shields.io/badge/GUI-Tkinter-3776AB?logoColor=white)](https://docs.python.org/3/library/tkinter.html)
+[![Shapely](https://img.shields.io/badge/Shapely-Geometria-00C853?logoColor=white)](https://shapely.readthedocs.io/)
+[![Trimesh](https://img.shields.io/badge/Trimesh-STL-FF6F00?logoColor=white)](https://trimesh.org/)
+[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-## Requisitos
+<br />
 
-- Python 3.9 ou superior (com Tkinter)
-- Bibliotecas: `numpy`, `shapely`, `trimesh`, `mapbox-earcut`, `matplotlib` (instaladas automaticamente pelos scripts)
+**[🐛 Report Bug](../../issues)** · **[💡 Request Feature](../../issues)**
 
-## Instalação e execução
+</div>
 
-### Windows
+---
 
-1. Instale o Python em <https://www.python.org/downloads/>. **Na primeira tela do instalador, marque "Add python.exe to PATH".** O Tkinter já vem junto.
-2. Extraia o zip.
-3. Dê dois cliques em `iniciar.bat`. Na primeira vez ele cria o ambiente virtual e instala as dependências (precisa de internet); nas próximas abre direto.
+## ✨ Features
 
-Ou, pelo Prompt de Comando, dentro da pasta extraída:
+| Feature | Description |
+|---------|-------------|
+| 👁️ **Preview em tempo real** | Fundo escuro + nome em vermelho, com dimensões finais em mm |
+| 🔤 **Qualquer fonte** | `.ttf` / `.otf` da pasta `fonts/` (★) + fontes do sistema + arquivo avulso |
+| 📝 **Multilinha** | Enter cria outra linha, centralizada automaticamente |
+| 📐 **Fundo contornado** | Margem, suavização de vãos e preenchimento de miolos (ex.: dentro do "a") |
+| ✨ **Chanfro ajustável** | No **nome** e no **fundo**, tipo `arredondado` (filete) ou `reto 45°`, com tamanho em mm |
+| 🔘 **Furo chaveiro/fita** | Diâmetro + parede configuráveis, posicionável por arrasto, X/Y ou botões (Esq./Topo/Dir./Base) |
+| 🌉 **Ponte automática** | Se o furo ficar ilhado longe do texto, cria a ligação sozinho |
+| 📁 **Organização em pastas** | Salva em `/Gerados/<Nome>/` — a pasta é criada automaticamente |
+| 🖨️ **3 STLs por nome** | Conjunto + `_fundo` + `_texto`, já alinhados para impressão em 2 cores |
 
-```bat
+---
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- **Python 3.9+** (com Tkinter)
+- **Linux:** `python3-tk` + `python3-venv` · **Windows:** marque *Add python.exe to PATH* + *tcl/tk* · **macOS:** `brew install python-tk`
+- Internet na primeira execução (para instalar as dependências)
+
+### Installation
+
+```bash
+# Clone o repositório
+git clone https://github.com/LauroRafael/gerador-de-nome-3d-stl.git
+cd gerador-de-nome-3d-stl
+
+# Linux / macOS (cria o venv e instala tudo sozinho)
+./iniciar.sh
+
+# Windows: dois cliques em iniciar.bat
+# ou, manualmente:
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 python nametag_app.py
 ```
 
-### Linux
+> Em distros recentes (Ubuntu 23.04+, Debian 12+) o `pip install` direto no sistema é bloqueado (`externally-managed-environment`) — por isso o projeto usa ambiente virtual (`iniciar.sh` / `iniciar.bat`).
 
-```bash
-unzip gerador_nome_3d.zip
-cd nametag
-sudo apt install python3-tk python3-venv   # Debian/Ubuntu
-./iniciar.sh
-```
+---
 
-Outras distros: Fedora `sudo dnf install python3-tkinter`, Arch `sudo pacman -S tk`.
+## ⚙️ Configuração
 
-Manualmente:
+### 1. Texto e fonte
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python nametag_app.py
-```
+Digite o nome (Enter = nova linha). Escolha a fonte na lista ou use **Escolher arquivo .ttf/.otf…**. Fontes colocadas na pasta `fonts/` aparecem com ★.
 
-> O ambiente virtual é necessário em distros recentes (Ubuntu 23.04+, Debian 12+), que bloqueiam `pip install` direto no sistema (`externally-managed-environment`).
+| Campo | Descrição |
+|-------|-----------|
+| Tamanho da fonte | Escala do texto (mm) |
+| Margem do fundo | Quanto o fundo sobra ao redor das letras |
+| Suavizar vãos | Fecha espaços entre letras para o fundo ficar contínuo |
+| Altura do fundo / do nome | Espessura de cada camada (mm) |
+| Preencher miolos | Fundo sólido sob buracos das letras (ex.: dentro do "a") |
 
-### macOS
+### 2. Chanfro / acabamento (topo)
 
-```bash
-brew install python-tk
-./iniciar.sh
-```
+| Campo | Descrição |
+|-------|-----------|
+| Chanfro no nome | Liga/desliga o chanfro no topo das letras |
+| Tam. chanfro nome (mm) | Quanto o topo encolhe — ex: `0.5` (também é o raio no modo arredondado) |
+| Tipo chanfro nome | `arredondado` (filete suave) ou `reto (45°)` (chanfro quadrado) |
+| Chanfro no fundo | Mesmo esquema, para a borda de cima da base (embaixo continua plano) |
+| Tam. / Tipo chanfro fundo | Ex: `0.6` + `arredondado` |
 
-## Como usar
+> O chanfro faz parte da altura já definida (`text_h` / `base_h`), não aumenta a peça. No preview, o topo menor aparece como **contorno tracejado** (rosa no nome, cinza no fundo). Recomendado: 0,4–0,6 mm com bico 0,4.
 
-1. **Texto:** digite o nome. Enter cria outra linha.
-2. **Fonte:** escolha na lista ou use *Escolher arquivo .ttf/.otf…*. Fontes colocadas na pasta `fonts/` aparecem na lista com ★.
-3. **Ajustes:**
+### 3. Furo
 
-   | Campo | O que faz |
-   |---|---|
-   | Tamanho da fonte | Escala do texto (mm) |
-   | Margem do fundo | Quanto o fundo sobra ao redor das letras |
-   | Suavizar vãos | Fecha espaços entre letras para o fundo ficar contínuo |
-   | Altura do fundo / do nome | Espessura de cada camada (mm) |
-   | Preencher miolos | Fundo sólido sob buracos das letras (ex.: dentro do "a") |
+Ligue **Furo para chaveiro/fita** e defina diâmetro e parede. Para posicionar: arraste o círculo no preview (clicar em outro ponto leva o furo até lá), digite X/Y (mm, relativo ao centro) ou use os botões de posição.
 
-4. **Furo:** ligue *Furo para chaveiro/fita* e defina diâmetro e parede. Para posicionar, arraste o círculo no preview (clique em outro ponto para levá-lo até lá), digite X/Y (mm, relativo ao centro do texto) ou use os botões de posição. Se o furo ficar longe das letras, uma ponte é criada automaticamente.
-5. **Gerar STL…:** escolha onde salvar.
+### 4. Gerar STL
 
-## Arquivos gerados
+- **Gerar STL…** — abre o "Salvar como" já sugerindo `/Gerados/<Nome>/<Nome>.stl`. Se o diálogo não tiver botão "Criar pasta", basta digitar a pasta nova no caminho que ela é criada sozinha. Salvou direto em `/Gerados/`? Ele embrulha em `/Gerados/<Nome>/` automaticamente.
+- **Salvar direto em /Gerados/Nome** — 1 clique, sem janela: cria a pasta e salva os 3 arquivos.
 
 | Arquivo | Conteúdo |
-|---|---|
-| `nome.stl` | Fundo + nome juntos |
+|---------|----------|
+| `nome.stl` | Fundo + nome juntos (1 cor) |
 | `nome_fundo.stl` | Só o fundo (furo vazado) |
 | `nome_texto.stl` | Só o nome em alto relevo |
 
@@ -91,36 +109,93 @@ Unidades em milímetros. O fundo ocupa Z de 0 até a altura do fundo; o nome com
 
 ### Impressão em duas cores
 
-Importe `nome_fundo.stl` e `nome_texto.stl` **juntos** no fatiador (Bambu Studio, OrcaSlicer, PrusaSlicer). Eles já estão alinhados; atribua preto ao fundo e vermelho ao nome. Se o fatiador perguntar se são partes de um único objeto, responda que sim.
+Importe `nome_fundo.stl` e `nome_texto.stl` **juntos** no fatiador (Bambu Studio, OrcaSlicer, PrusaSlicer). Eles já estão alinhados; atribua uma cor ao fundo e outra ao nome. Se o fatiador perguntar se são partes de um único objeto, responda que sim.
 
-Para uma cor só, use `nome.stl`.
+---
 
-## Dicas
+## 🛠️ Tech Stack
 
-- Fontes cursivas e grossas (Pacifico, Lobster) imprimem melhor. Traços muito finos podem falhar com bico de 0,4 mm.
-- Fundo recomendado: 2 mm. Nome: 1 a 1,5 mm.
-- Parede do furo de pelo menos 2 mm para não quebrar.
-- Novas fontes: baixe em <https://fonts.google.com> e coloque o `.ttf` na pasta `fonts/`.
+- **Linguagem:** Python 3.9+ + Tkinter (interface desktop)
+- **Texto → polígono:** Matplotlib `TextPath` + regra de enrolamento non-zero
+- **Geometria 2D:** Shapely (buffer, unary_union, furo, ponte do furo)
+- **Malha 3D:** Trimesh `extrude_polygon` + chanfro em fatias empilhadas (`_extrude_beveled`)
+- **Fontes inclusas:** Pacifico + Lobster (licença SIL OFL) na pasta `fonts/`
 
-## Solução de problemas
+---
 
-| Problema | Solução |
-|---|---|
-| `No module named 'tkinter'` | Linux: instale `python3-tk`. Windows: reinstale o Python marcando *tcl/tk*. |
-| `externally-managed-environment` | Use o ambiente virtual (`iniciar.sh` / `iniciar.bat`). |
-| `python` não é reconhecido (Windows) | Reinstale o Python marcando *Add to PATH*, ou use `py` no lugar de `python`. |
-| Fundo com pedaços soltos | Aumente *Margem do fundo* ou *Suavizar vãos*. |
-| Fonte não aparece | Coloque o arquivo em `fonts/` e reabra o app, ou use *Escolher arquivo*. |
-
-## Estrutura
+## 📁 Project Structure
 
 ```
-nametag/
-├── nametag_app.py     # interface (Tkinter)
-├── nametag_core.py    # geração da geometria e STL
-├── fonts/             # fontes (Pacifico, Lobster – licença OFL)
-├── requirements.txt
-├── iniciar.bat        # Windows
-├── iniciar.sh         # Linux/macOS
-└── README.md
+.
+├── nametag_app.py     # Interface (Tkinter): preview, parâmetros, exportação
+├── nametag_core.py    # Geometria + STL: Params, build, chanfro, make_meshes, export_all
+├── fonts/             # Pacifico + Lobster (OFL) — coloque suas .ttf aqui
+├── Gerados/           # Saída padrão: <Nome>/<Nome>.stl (+ _fundo, _texto) — ignorado pelo git
+├── requirements.txt   # numpy, shapely, trimesh, mapbox-earcut, matplotlib
+├── iniciar.sh         # Linux/macOS: cria venv + instala + abre o app
+├── iniciar.bat        # Windows: idem
+└── LICENSE            # MIT
 ```
+
+---
+
+## 🏗️ Build
+
+```bash
+# Ambiente + dependências
+python3 -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+
+# Checagem rápida
+python -m py_compile nametag_app.py nametag_core.py
+
+# Abrir o app
+python nametag_app.py
+```
+
+---
+
+## 🤝 Contributing
+
+Contribuições são bem-vindas! Sinta-se à vontade para abrir uma issue ou enviar um pull request.
+
+1. Fork o projeto
+2. Crie sua feature branch (`git checkout -b feature/minha-feature`)
+3. Commit suas mudanças (`git commit -m 'Add minha feature'`)
+4. Push para a branch (`git push origin feature/minha-feature`)
+5. Abra um Pull Request
+
+---
+
+## 💖 Support the Project
+
+If you enjoy this project and want to support its development, consider buying me a coffee!
+
+<div align="center">
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20Me-FF5E5B?logo=ko-fi&logoColor=white&style=for-the-badge)](https://ko-fi.com/laurorafael)
+
+<a href="https://ko-fi.com/laurorafael">
+  <img src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" alt="Buy Me a Coffee at ko-fi.com" height="50" />
+</a>
+
+</div>
+
+---
+
+## 📄 License
+
+This project is open source and available under the [MIT License](LICENSE).
+
+Fontes inclusas (Pacifico, Lobster) sob a [SIL Open Font License](https://openfontlicense.org/).
+
+---
+
+<div align="center">
+
+Made with ❤️ by [Lauro Rafael](https://lartecnologia.com.br) — **LAR Tecnologia**
+
+[![GitHub](https://img.shields.io/badge/GitHub-LauroRafael-181717?logo=github&logoColor=white)](https://github.com/LauroRafael)
+
+</div>
