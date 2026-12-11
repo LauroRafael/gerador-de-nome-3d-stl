@@ -34,6 +34,7 @@ class Params:
     hole_x: float = -2.0         # mm, relativo ao centro do texto
     hole_y: float = 0.0
     line_gap: float = 1.1        # espaçamento entre linhas (multi-linha)
+    text_expand: float = 0.2     # mm, engrossa os traços (0 = original)
 
 
 def _ring_orientation(coords):
@@ -90,6 +91,13 @@ def build(p: Params):
     t = text_polygon(p)
     if t.is_empty:
         return t, Polygon()
+    expand = getattr(p, "text_expand", 0.0) or 0.0
+    if expand > 1e-9:
+        # "negrito" geométrico: dilata os traços p/ o topo caber no bico.
+        # Miolos muito pequenos podem fechar — aceitável (letra fica sólida).
+        t = t.buffer(expand, join_style=1, resolution=16)
+        if t.is_empty:
+            t = text_polygon(p)
     base = t.buffer(p.margin, join_style=1, resolution=24)
     if p.smooth > 0:  # fechamento morfológico: cobre vãos entre letras
         base = base.buffer(p.smooth, join_style=1).buffer(-p.smooth, join_style=1)
@@ -126,6 +134,30 @@ def _extrude(geom, h, z0=0.0):
         m.apply_translation([0, 0, z0])
         meshes.append(m)
     return trimesh.util.concatenate(meshes) if meshes else None
+
+
+def _union(parts):
+    """Une sólidos em um único manifold (remove faces internas coplanares).
+
+    Sem isso, o STL combinado era só um `concatenate` de base + texto
+    se tocando no plano z=base_h — o trimesh diz "watertight", mas o
+    fatiador (Cura) vê cascas separadas se tocando e reclama de
+    "modelo não fechado" / some com as camadas de topo.
+    """
+    parts = [m for m in parts if m is not None]
+    if not parts:
+        return None
+    if len(parts) == 1:
+        return parts[0]
+    try:
+        u = trimesh.boolean.union(parts, engine="manifold")
+        if isinstance(u, (list, tuple)):
+            u = trimesh.util.concatenate(list(u))
+        return u
+    except Exception:
+        # sem manifold3d: concatena (melhor que nada; o overlap de
+        # make_meshes já faz o Cura unir os volumes na fatiação).
+        return trimesh.util.concatenate(parts)
 
 
 def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
@@ -185,15 +217,20 @@ def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
             parts.append(m)
     if not parts:
         return None
-    return trimesh.util.concatenate(parts) if len(parts) > 1 else parts[0]
+    return _union(parts)
 
 
 def make_meshes(p: Params):
     t, base = build(p)
+    # Overlap proposital (0,1 mm): o texto penetra na base em vez de só
+    # "encostar" no plano z=base_h. Isso elimina o contato coplanar que
+    # confunde o fatiador — mesmo no fallback sem boolean, o Cura une
+    # volumes que se interpenetram muito melhor. O topo final não muda.
+    _OVERLAP = 0.1
     base_m = _extrude_beveled(base, p.base_h, 0.0,
                               p.base_bevel if getattr(p, "base_bevel_on", False) else 0.0,
                               getattr(p, "base_bevel_type", "redondo"))
-    text_m = _extrude_beveled(t, p.text_h, p.base_h,
+    text_m = _extrude_beveled(t, p.text_h + _OVERLAP, p.base_h - _OVERLAP,
                               p.text_bevel if getattr(p, "text_bevel_on", False) else 0.0,
                               getattr(p, "text_bevel_type", "redondo"))
     return base_m, text_m
@@ -205,7 +242,7 @@ def export_all(p: Params, path_stl: str):
     if base_m is None or text_m is None:
         raise ValueError("Nada para gerar: digite um texto e escolha uma fonte válida.")
     stem = path_stl[:-4] if path_stl.lower().endswith(".stl") else path_stl
-    both = trimesh.util.concatenate([base_m, text_m])
+    both = _union([base_m, text_m])
     both.export(stem + ".stl")
     base_m.export(stem + "_fundo.stl")
     text_m.export(stem + "_texto.stl")

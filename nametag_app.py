@@ -94,6 +94,7 @@ class App(tk.Tk):
         num("Suavizar vãos (mm)", "smooth", 1.5, 0, 10, 0.5)
         num("Altura do fundo (mm)", "base_h", 2, 0.4, 20, 0.2)
         num("Altura do nome (mm)", "text_h", 1.5, 0.2, 20, 0.2)
+        num("Engrossar letras (mm)", "text_expand", 0.2, 0, 1, 0.05)
 
         ttk.Separator(side).pack(fill="x", pady=8)
         ttk.Label(side, text="Chanfro / acabamento (topo)").pack(anchor="w")
@@ -161,6 +162,7 @@ class App(tk.Tk):
             font_path=self.fonts.get(self.font_var.get(), self.font_var.get() if os.path.isfile(self.font_var.get()) else ""),
             font_size=g("font_size"), margin=g("margin"), smooth=g("smooth"),
             fill_inner=self.fill_inner.get(), base_h=g("base_h"), text_h=g("text_h"),
+            text_expand=g("text_expand"),
             text_bevel_on=self.text_bevel_on.get(),
             text_bevel=max(0.0, g("text_bevel")), text_bevel_type=tb,
             base_bevel_on=self.base_bevel_on.get(),

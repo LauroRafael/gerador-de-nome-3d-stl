@@ -3,3 +3,4 @@ shapely
 trimesh
 mapbox-earcut
 matplotlib
+manifold3d
