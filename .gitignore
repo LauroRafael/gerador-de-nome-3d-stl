@@ -12,3 +12,26 @@ Gerados/
 Thumbs.db
 .vscode/
 .idea/
+# Python build/test
+build/
+dist/
+*.egg
+*.whl
+.eggs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+pip-log.txt
+pip-delete-this-directory.txt
+env/
+.env
+# STL fora de Gerados/
+*.stl
+# Command Code — descartável (manter taste versionado)
+.commandcode/
+*.log
+*~
+*.swp
+*.swo
