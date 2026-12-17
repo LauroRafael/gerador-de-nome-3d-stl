@@ -29,8 +29,9 @@ env/
 .env
 # STL fora de Gerados/
 *.stl
-# Command Code — descartável (manter taste versionado)
+# OpenCode | Command Code — descartável (manter taste versionado)
 .commandcode/
+.opencode/
 *.log
 *~
 *.swp

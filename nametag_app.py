@@ -1,13 +1,22 @@
 """Gerador de chaveiro/tag de nome em STL — interface desktop (Tkinter)."""
 import os
 import sys
+import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from matplotlib import font_manager
 from shapely.geometry import Polygon
 
-from nametag_core import Params, build, export_all
+from nametag_core import Params, build, export_all, make_preview_meshes, mesh_tris
+
+# Render 3D próprio com z-buffer (preview3d.py). Sem matplotlib 3D.
+try:
+    from preview3d import MeshView, HAS_PIL
+    HAS_3D = bool(HAS_PIL)
+except Exception:  # pragma: no cover
+    MeshView = None
+    HAS_3D = False
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT_DIR = os.path.join(HERE, "fonts")
@@ -39,26 +48,79 @@ class App(tk.Tk):
     def __init__(self):
         super().__init__()
         self.title("Gerador de Nome 3D (STL)")
-        self.geometry("1100x780")
-        self.minsize(900, 640)
+        self.geometry("1180x800")
+        self.minsize(960, 660)
         self.fonts = discover_fonts()
         self._job = None
+        self._job3d = None
+        self._seq3d = 0
         self._view = None        # (scale, ox, oy) mm -> pixel
         self._dragging = False
         self.vars = {}
+        # estado 3D (o MeshView guarda yaw/elev/zoom; aqui só o cache)
+        self._tris_base = None
+        self._tris_text = None
+        self._faces_info = ""
+        self._view3d = None
+        self._ext_view = None
+        self._ext_win = None
         self._build_ui()
         self.refresh()
+        self._request_3d()
 
     # ---------- UI ----------
     def _build_ui(self):
         side = ttk.Frame(self, padding=10)
         side.pack(side="left", fill="y")
-        self.canvas = tk.Canvas(self, bg="#f4f4f4", highlightthickness=0)
-        self.canvas.pack(side="right", fill="both", expand=True)
+
+        right = ttk.Frame(self)
+        right.pack(side="right", fill="both", expand=True)
+        self.nb = ttk.Notebook(right)
+        self.nb.pack(fill="both", expand=True)
+
+        tab2d = ttk.Frame(self.nb)
+        tab3d = ttk.Frame(self.nb)
+        self.nb.add(tab2d, text="2D — posicionar furo")
+        self.nb.add(tab3d, text="3D — órbita livre")
+
+        # --- aba 2D (canvas original) ---
+        self.canvas = tk.Canvas(tab2d, bg="#f4f4f4", highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<Configure>", lambda e: self.redraw())
         self.canvas.bind("<ButtonPress-1>", self._press)
         self.canvas.bind("<B1-Motion>", self._drag)
         self.canvas.bind("<ButtonRelease-1>", lambda e: setattr(self, "_dragging", False))
+
+        # --- aba 3D (render próprio com z-buffer: MeshView) ---
+        if HAS_3D:
+            bar = ttk.Frame(tab3d, padding=(8, 6))
+            bar.pack(side="top", fill="x")
+            ttk.Button(bar, text="⟲ Resetar vista", command=self._reset_view).pack(side="left", padx=2)
+            self.wire_var = tk.BooleanVar(value=False)
+            ttk.Checkbutton(bar, text="Wireframe", variable=self.wire_var,
+                            command=self._apply_show).pack(side="left", padx=6)
+            self.spin_var = tk.BooleanVar(value=False)
+            ttk.Checkbutton(bar, text="Girar sozinho", variable=self.spin_var,
+                            command=self._toggle_spin).pack(side="left", padx=6)
+            self.show_base_var = tk.BooleanVar(value=True)
+            self.show_text_var = tk.BooleanVar(value=True)
+            ttk.Checkbutton(bar, text="Fundo", variable=self.show_base_var,
+                            command=self._apply_show).pack(side="left", padx=2)
+            ttk.Checkbutton(bar, text="Nome", variable=self.show_text_var,
+                            command=self._apply_show).pack(side="left", padx=2)
+            ttk.Button(bar, text="Abrir em janela ⧉", command=self._open_3d_window).pack(side="right", padx=2)
+            ttk.Button(bar, text="Zoom +", width=7, command=self._zoom_in).pack(side="right", padx=1)
+            ttk.Button(bar, text="Zoom −", width=7, command=self._zoom_out).pack(side="right", padx=1)
+
+            self._view3d = MeshView(tab3d, bg="#f4f4f4")
+            self._view3d.pack(fill="both", expand=True)
+            self.label3d = ttk.Label(tab3d, text="Arraste: orbitar • scroll: zoom • botão direito: mover • duplo-clique: recentralizar",
+                                     foreground="#555", padding=(8, 4))
+            self.label3d.pack(side="bottom", fill="x")
+        else:
+            ttk.Label(tab3d, text="Preview 3D indisponível: PIL não encontrada (instale pillow).",
+                      foreground="red", padding=20).pack()
+            self._view3d = None
 
         ttk.Label(side, text="Texto (Enter = nova linha)").pack(anchor="w")
         self.txt = tk.Text(side, width=30, height=2, font=("TkDefaultFont", 12))
@@ -142,8 +204,8 @@ class App(tk.Tk):
         pf.pack(fill="x", pady=3)
         for lbl, pos in (("◀ Esq.", "L"), ("▲ Topo", "T"), ("Dir. ▶", "R"), ("▼ Base", "B")):
             ttk.Button(pf, text=lbl, width=7, command=lambda p=pos: self.preset(p)).pack(side="left", padx=1)
-        ttk.Label(side, text="Dica: arraste o furo no preview com o mouse.",
-                  foreground="#666").pack(anchor="w")
+        ttk.Label(side, text="Dica: aba 2D arrasta o furo • aba 3D arrasta para orbitar.",
+                  foreground="#666", wraplength=260).pack(anchor="w")
 
         ttk.Separator(side).pack(fill="x", pady=8)
         ttk.Button(side, text="Gerar STL…", command=self.export).pack(fill="x", ipady=6)
@@ -174,6 +236,9 @@ class App(tk.Tk):
         if self._job:
             self.after_cancel(self._job)
         self._job = self.after(150, self.refresh)
+        if self._job3d:
+            self.after_cancel(self._job3d)
+        self._job3d = self.after(350, self._request_3d)
 
     def browse_font(self):
         f = filedialog.askopenfilename(title="Escolha a fonte",
@@ -213,6 +278,7 @@ class App(tk.Tk):
             self.t = self.b = Polygon()
             self.info.config(text=f"Erro: {e}")
         self.redraw()
+        self._request_3d()
 
     def _polys(self, g):
         if g.is_empty:
@@ -268,6 +334,157 @@ class App(tk.Tk):
         w, h = maxx - minx, maxy - miny
         c.create_text(10, H - 10, anchor="sw", fill="#555",
                       text=f"Tamanho final: {w:.1f} × {h:.1f} × {self.p.base_h + self.p.text_h:.1f} mm")
+
+    # ---------- preview 3D (render próprio, z-buffer real) ----------
+    def _request_3d(self):
+        """Debounce + thread: gera malha leve sem travar a digitação."""
+        self._job3d = None
+        if not HAS_3D:
+            return
+        if not hasattr(self, "p"):
+            return
+        self._seq3d += 1
+        seq = self._seq3d
+        try:
+            p = self.p
+        except Exception:
+            return
+        if hasattr(self, "label3d"):
+            self.label3d.config(text="Atualizando 3D…")
+        threading.Thread(target=self._build_3d_worker, args=(seq, p), daemon=True).start()
+
+    def _build_3d_worker(self, seq, p):
+        try:
+            base_m, text_m = make_preview_meshes(p)
+            tb = mesh_tris(base_m)
+            tt = mesh_tris(text_m)
+            nb = 0 if tb is None else len(tb)
+            nt = 0 if tt is None else len(tt)
+            info = f"{nb + nt} tris • {p.base_h + p.text_h:.1f} mm Z"
+            err = None
+            if tb is None and tt is None:
+                err = "Nada para mostrar no 3D."
+        except Exception as e:  # noqa: BLE001
+            tb, tt, info, err = None, None, "", str(e)
+        self.after(0, lambda: self._apply_3d(seq, tb, tt, info, err))
+
+    def _apply_3d(self, seq, tb, tt, info, err):
+        if seq != self._seq3d:
+            return  # job obsoleto: usuário já digitou mais
+        self._tris_base = tb
+        self._tris_text = tt
+        self._faces_info = info
+        if err and (tb is None and tt is None):
+            if hasattr(self, "label3d"):
+                self.label3d.config(text=f"3D: {err}")
+            return
+        for view in (self._view3d, self._ext_view):
+            try:
+                if view is not None:
+                    view.set_meshes(tb, tt)
+            except Exception:
+                pass
+        if hasattr(self, "label3d"):
+            base_txt = ("Arraste: orbitar • scroll: zoom • botão direito: mover"
+                        " • duplo-clique: recentralizar")
+            if self._faces_info:
+                base_txt += f"  •  {self._faces_info}"
+            self.label3d.config(text=base_txt)
+
+    def _views(self):
+        vs = []
+        if getattr(self, "_view3d", None) is not None:
+            vs.append(self._view3d)
+        try:
+            if self._ext_view is not None and self._ext_win is not None \
+                    and self._ext_win.winfo_exists():
+                vs.append(self._ext_view)
+        except Exception:
+            pass
+        return vs
+
+    def _apply_show(self):
+        b = self.show_base_var.get()
+        t = self.show_text_var.get()
+        w = self.wire_var.get()
+        for view in self._views():
+            try:
+                view.set_show(b, t)
+                view.set_wireframe(w)
+            except Exception:
+                pass
+
+    def _reset_view(self):
+        for view in self._views():
+            try:
+                view.reset_view()
+            except Exception:
+                pass
+
+    def _zoom_in(self):
+        for view in self._views():
+            try:
+                view.zoom_step(1 / 0.85)
+            except Exception:
+                pass
+
+    def _zoom_out(self):
+        for view in self._views():
+            try:
+                view.zoom_step(0.85)
+            except Exception:
+                pass
+
+    def _toggle_spin(self):
+        on = self.spin_var.get()
+        for view in self._views():
+            try:
+                view.set_spin(on)
+            except Exception:
+                pass
+
+    def _open_3d_window(self):
+        if not HAS_3D:
+            return
+        if self._ext_win is not None:
+            try:
+                if self._ext_win.winfo_exists():
+                    self._ext_win.lift()
+                    self._ext_win.focus_force()
+                    return
+            except Exception:
+                pass
+        win = tk.Toplevel(self)
+        win.title("Preview 3D — janela separada (acompanha os parâmetros)")
+        win.geometry("640x560")
+        self._ext_win = win
+        self._ext_view = MeshView(win, bg="#f4f4f4")
+        self._ext_view.pack(fill="both", expand=True)
+        try:
+            self._ext_view.set_show(self.show_base_var.get(),
+                                    self.show_text_var.get())
+            self._ext_view.set_wireframe(self.wire_var.get())
+            self._ext_view.set_meshes(self._tris_base, self._tris_text)
+            self._ext_view.set_spin(self.spin_var.get())
+        except Exception:
+            pass
+        ttk.Label(win, text="Arraste: orbitar • scroll: zoom • acompanha a aba 3D",
+                  foreground="#555", padding=(8, 4)).pack(side="bottom", fill="x")
+
+        def _on_close():
+            try:
+                for view in (self._ext_view,):
+                    try:
+                        if view is not None:
+                            view.set_spin(False)
+                    except Exception:
+                        pass
+                win.destroy()
+            finally:
+                self._ext_win = None
+                self._ext_view = None
+
+        win.protocol("WM_DELETE_WINDOW", _on_close)
 
     # ---------- arrastar furo ----------
     def _to_mm(self, px, py):

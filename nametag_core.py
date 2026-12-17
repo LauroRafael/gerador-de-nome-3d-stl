@@ -160,7 +160,7 @@ def _union(parts):
         return trimesh.util.concatenate(parts)
 
 
-def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
+def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo", n_slices=None, curve_res=24):
     """Extruda com chanfro suavizado no topo.
 
     - "reto": chanfro de 45° (o topo encolhe `bevel` mm na horizontal
@@ -173,6 +173,9 @@ def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
     altura de camada da impressora, ou seja, liso na prática — e as
     curvas usam resolução alta (24 segmentos/quadrante).
     A base da peça continua plana (boa aderência à mesa).
+
+    `n_slices`/`curve_res` permitem versão leve para preview 3D
+    (ex.: n=3~4, res=8) sem mudar a exportação final.
     """
     if geom is None or geom.is_empty or h <= 0:
         return None
@@ -189,8 +192,11 @@ def _extrude_beveled(geom, h, z0=0.0, bevel=0.0, btype="redondo"):
             parts.append(m0)
     else:
         straight_h = 0.0
-    n = 12 if btype == "redondo" else 8
-    RES = 24  # segmentos por quadrante nas curvas do chanfro
+    if n_slices is None:
+        n = 12 if btype == "redondo" else 8
+    else:
+        n = max(1, int(n_slices))
+    RES = int(curve_res)  # segmentos por quadrante nas curvas do chanfro
     for i in range(n):
         t0, t1 = i / n, (i + 1) / n
         if btype == "redondo":
@@ -234,6 +240,70 @@ def make_meshes(p: Params):
                               p.text_bevel if getattr(p, "text_bevel_on", False) else 0.0,
                               getattr(p, "text_bevel_type", "redondo"))
     return base_m, text_m
+
+
+def make_preview_meshes(p: Params, max_faces: int = 120000):
+    """Versão leve de make_meshes() para o preview 3D reativo.
+
+    - Menos fatias no chanfro (3/2 em vez de 12/8) e menor resolução
+      de curva (10 em vez de 24).
+    - Se ainda ficar pesado, faz subamostragem de faces (stride)
+      para caber em `max_faces` sem nova dependência.
+
+    Retorna (base_m, text_m) com a mesma pose/escala do STL final.
+    """
+    t, base = build(p)
+    if t.is_empty or (hasattr(base, "is_empty") and base.is_empty):
+        return None, None
+    _OVERLAP = 0.1
+    base_m = _extrude_beveled(
+        base, p.base_h, 0.0,
+        p.base_bevel if getattr(p, "base_bevel_on", False) else 0.0,
+        getattr(p, "base_bevel_type", "redondo"),
+        n_slices=3, curve_res=10)
+    text_m = _extrude_beveled(
+        t, p.text_h + _OVERLAP, p.base_h - _OVERLAP,
+        p.text_bevel if getattr(p, "text_bevel_on", False) else 0.0,
+        getattr(p, "text_bevel_type", "redondo"),
+        n_slices=3, curve_res=10)
+    return _lighten(base_m, max_faces), _lighten(text_m, max_faces)
+
+
+def _lighten(mesh, max_faces: int):
+    """Reduz faces por subamostragem (stride) se passar de max_faces."""
+    if mesh is None:
+        return None
+    try:
+        n = len(mesh.faces)
+    except Exception:
+        return mesh
+    if n <= max_faces or n <= 0:
+        return mesh
+    try:
+        import numpy as _np
+        step = max(2, -(-n // max_faces))  # teto(n/max): garante <= max_faces
+        faces = _np.ascontiguousarray(mesh.faces[::step])
+        verts = mesh.vertices
+        m = trimesh.Trimesh(vertices=verts, faces=faces, process=True)
+        m.remove_unreferenced_vertices()
+        return m
+    except Exception:
+        return mesh
+
+
+def mesh_tris(mesh):
+    """Devolve (N,3,3) float com os triângulos do mesh, ou None."""
+    if mesh is None:
+        return None
+    try:
+        import numpy as _np
+        v = _np.asarray(mesh.vertices, dtype=float)
+        f = _np.asarray(mesh.faces, dtype=int)
+        if len(f) == 0:
+            return None
+        return v[f]
+    except Exception:
+        return None
 
 
 def export_all(p: Params, path_stl: str):
