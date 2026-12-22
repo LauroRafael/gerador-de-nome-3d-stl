@@ -8,6 +8,8 @@ from tkinter import ttk, filedialog, messagebox
 from matplotlib import font_manager
 from shapely.geometry import Polygon
 
+from app_info import (APP_NAME, APP_VERSION, APP_DESCRIPTION, APP_AUTHOR,
+                      APP_YEAR, APP_WEBSITE, CREDITS)
 from nametag_core import Params, build, export_all, make_preview_meshes, mesh_tris
 
 # Render 3D próprio com z-buffer (preview3d.py). Sem matplotlib 3D.
@@ -47,7 +49,7 @@ def discover_fonts():
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Gerador de Nome 3D (STL)")
+        self.title(f"{APP_NAME} v{APP_VERSION} — {APP_DESCRIPTION}")
         self.geometry("1180x800")
         self.minsize(960, 660)
         self.fonts = discover_fonts()
@@ -77,6 +79,12 @@ class App(tk.Tk):
         right.pack(side="right", fill="both", expand=True)
         self.nb = ttk.Notebook(right)
         self.nb.pack(fill="both", expand=True)
+
+        footer = ttk.Frame(right, padding=(8, 4))
+        footer.pack(side="bottom", fill="x")
+        ttk.Label(footer, text=f"{APP_NAME} v{APP_VERSION}  •  © {APP_YEAR} {APP_AUTHOR}",
+                  foreground="#666").pack(side="left")
+        ttk.Button(footer, text="Sobre…", command=self.show_about).pack(side="right")
 
         tab2d = ttk.Frame(self.nb)
         tab3d = ttk.Frame(self.nb)
@@ -239,6 +247,9 @@ class App(tk.Tk):
         if self._job3d:
             self.after_cancel(self._job3d)
         self._job3d = self.after(350, self._request_3d)
+
+    def show_about(self):
+        messagebox.showinfo(f"Sobre {APP_NAME}", CREDITS)
 
     def browse_font(self):
         f = filedialog.askopenfilename(title="Escolha a fonte",
