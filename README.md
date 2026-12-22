@@ -1,9 +1,10 @@
 <div align="center">
 
-# 🏷️ Gerador de Nome 3D (STL)
+# 🏷️ TagName
 
-### Chaveiros/tags de nome para impressão 3D: nome em alto relevo, furo para argola e exportação em 2 cores
+### Gerador de Nome 3D (STL) — chaveiros/tags de nome para impressão 3D: nome em alto relevo, furo para argola e exportação em 2 cores
 
+[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](#-créditos)
 [![Python](https://img.shields.io/badge/Python-3.9+-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Tkinter](https://img.shields.io/badge/GUI-Tkinter-3776AB?logoColor=white)](https://docs.python.org/3/library/tkinter.html)
 [![Shapely](https://img.shields.io/badge/Shapely-Geometria-00C853?logoColor=white)](https://shapely.readthedocs.io/)
@@ -127,6 +128,7 @@ Importe `nome_fundo.stl` e `nome_texto.stl` **juntos** no fatiador (Bambu Studio
 
 ```
 .
+├── app_info.py        # Nome, versão e créditos da aplicação (TagName)
 ├── nametag_app.py     # Interface (Tkinter): preview, parâmetros, exportação
 ├── nametag_core.py    # Geometria + STL: Params, build, chanfro, make_meshes, export_all
 ├── fonts/             # Pacifico + Lobster (OFL) — coloque suas .ttf aqui
@@ -148,7 +150,7 @@ source venv/bin/activate   # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 # Checagem rápida
-python -m py_compile nametag_app.py nametag_core.py
+python -m py_compile app_info.py nametag_app.py nametag_core.py preview3d.py
 
 # Abrir o app
 python nametag_app.py
@@ -189,6 +191,16 @@ If you enjoy this project and want to support its development, consider buying m
 This project is open source and available under the [MIT License](LICENSE).
 
 Fontes inclusas (Pacifico, Lobster) sob a [SIL Open Font License](https://openfontlicense.org/).
+
+---
+
+## 🏷️ Créditos
+
+**TagName** — Gerador de Nome 3D (STL) · versão **1.0.0**
+
+- Desenvolvido por **Lauro Rafael — LAR Tecnologia** ([lartecnologia.com.br](https://lartecnologia.com.br))
+- Licença [MIT](LICENSE)
+- No app, a versão e os créditos aparecem no rodapé da área de preview e no botão **Sobre…**
 
 ---
 
